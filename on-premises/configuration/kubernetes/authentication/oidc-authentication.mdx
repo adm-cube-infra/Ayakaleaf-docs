@@ -6,6 +6,12 @@ icon: id-card-clip
 
 OIDC login is handled by the **web** service (the `authentication` module) inside every Ayakaleaf Pro pod. It has no background job and no separate pod. The provider side (client, redirect URIs, admin claim) is the same as on the Toolkit, so set up your OpenID Provider (OP) with [OIDC Authentication](/on-premises/configuration/overleaf-toolkit/authentication/oidc-authentication) first, then put the values into Kubernetes as below.
 
+<Warning>
+
+From v6.4.0, the first OIDC login links an account that already exists only when the OP vouches for its email with `email_verified: true` (or `xms_edov`, `true` or `"1"`, from Microsoft Entra ID). Otherwise the user logs in another way and links OIDC in the account settings. See [Linking an existing account](/on-premises/configuration/overleaf-toolkit/authentication/oidc-authentication#linking-an-existing-account).
+
+</Warning>
+
 ### Where things run
 
 | | |

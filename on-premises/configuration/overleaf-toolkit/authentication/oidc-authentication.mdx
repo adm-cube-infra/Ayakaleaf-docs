@@ -34,10 +34,53 @@ The `externalUserId` must match the user ID in the profile returned by the IdP s
 
 If no matching record is found, the database is searched for a user with the primary email address matching the email in the IdP user profile:
 
-* If such a user is found, the `thirdPartyIdentifiers` field is updated.
+* If such a user is found and the OP vouches for the email (see [Linking an existing account](#linking-an-existing-account)), the `thirdPartyIdentifiers` field is updated.
 * If no matching user is found and JIT account creation is not disabled, a new user is created with the email address and `thirdPartyIdentifiers` from the IdP profile.
 
 In both cases, the user is said to be 'linked' to the external OIDC user. The user can be unlinked from the OIDC provider on the `/user/settings` page.
+
+#### Linking an existing account
+
+<Warning>
+
+<strong>From v6.4.0, OIDC links an existing account only when the OP vouches for its email.</strong> Earlier versions linked any account whose email the OP sent, so whoever the OP gave that email to, for example someone who signed up at the OP with an address they do not own, could take over the account.
+
+</Warning>
+
+At the first OIDC login of an account that already exists, Overleaf links it only if the OP sends one of these claims together with the email, in the ID token or in UserInfo:
+
+* `email_verified: true`, or the string `"true"`
+* `xms_edov: true` from Microsoft Entra ID, or the string `"1"`, which it sends for personal Microsoft accounts
+
+New accounts and accounts that are already linked log in as before, whatever these claims say.
+
+If the claim is `false` or missing, the login stops with:
+
+`This email is already registered. Please log in to your account another way and link your account to the new provider via your account settings.`
+
+The user then links the account themselves:
+
+<Steps>
+<Step title="Log in another way">
+Log in with the email and password of the Overleaf account. An account without a password, for example one created by an earlier OIDC login, first sets one with <strong>Forgot your password?</strong> on the login page.
+</Step>
+
+<Step title="Link the account">
+Click **Account**, then **Account settings**. Under **Linked accounts**, click **Link** next to the OIDC provider and log in at the OP. You come back to the account settings.
+</Step>
+</Steps>
+
+From then on, OIDC logs in to this account directly.
+
+With local login turned off (`OVERLEAF_DISABLE_LOCAL_LOGIN`), users cannot log in another way. Set the OP up to send the claim instead:
+
+| OP                           | What it sends                                                                                                                 |
+| ---------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| Keycloak                     | `email_verified`, from the user's **Email verified** setting                                                                  |
+| goauthentik 2025.10 or later | `email_verified: false` for every user by default, see [Step-by-step: goauthentik](#step-by-step-goauthentik)                 |
+| Microsoft Entra ID           | No `email_verified`. Add the optional claims `email` and `xms_edov` to the ID token, in **Token configuration** of the app registration |
+| Amazon Cognito               | `email_verified` as the string `"true"` in UserInfo, which counts                                                             |
+| GitLab                       | `email_verified`                                                                                                              |
 
 #### Finding the values with the discovery document
 
@@ -155,7 +198,7 @@ The values of the following two required variables will be provided by the admin
 * `OVERLEAF_OIDC_USER_ID_FIELD`
   * The value of this attribute will be used by Overleaf as the external user ID, defaults to `id`. Other possible reasonable values are `email` and `username` (corresponding to `preferred_username` OIDC claim).
 * `OVERLEAF_OIDC_ALLOWED_EMAIL_DOMAINS`
-  * Restricts Just-in-Time (JIT) account creation for users authenticating via OIDC. If set to a comma-separated list of domain names, a new account will be created only if the domain of the user's email address matches one in the listed domains. If the domain does not match, an admin must manually create the user account using the OIDC user’s email address, with either a strong random password or, preferably, without the `hashedPassword` field at all. Domain names may include a leading `*.` wildcard to match subdomains.
+  * Restricts Just-in-Time (JIT) account creation for users authenticating via OIDC. If set to a comma-separated list of domain names, a new account will be created only if the domain of the user's email address matches one in the listed domains. If the domain does not match, an admin must manually create the user account using the OIDC user’s email address, with either a strong random password or, preferably, without the `hashedPassword` field at all. From v6.4.0, the first OIDC login links such an account only when the OP vouches for the email, see [Linking an existing account](#linking-an-existing-account). Domain names may include a leading `*.` wildcard to match subdomains.
     * Example: To allow JIT account creation for users with email address like `name@example.com` and `name@math.example.com`:\
       `OVERLEAF_OIDC_ALLOWED_EMAIL_DOMAINS=example.com, *.example.com`
     * Example: To completely disable JIT account creation:\
@@ -280,6 +323,28 @@ The admin flag is updated on every OIDC login. With a wrong field or value, ever
 
 </Warning>
 </Step>
+
+<Step title="Send email\\_verified (optional)">
+Since 2025.10, Authentik sends `email_verified: false` for every user, so OIDC does not link accounts that already exist in Overleaf, such as the admin created in the launchpad: their users link them in the account settings, see [Linking an existing account](#linking-an-existing-account). If every email address in your Authentik is verified, for example because the accounts come from your directory, send `true` instead:
+
+1. Open **Customization > Property Mappings**, click **New Property Mapping**, select **Scope Mapping** and click **Next**.
+2. Enter a **Name**, set **Scope name** to `email`, enter this **Expression** and click **Finish**:
+
+```python
+return {
+    "email": request.user.email,
+    "email_verified": True,
+}
+```
+
+3. Open the provider and, under **Scopes**, replace the default `email` mapping with the new one. Do not select both.
+
+<Warning>
+
+Only do this if no user can set or change an email address in Authentik without verifying it, as Authentik's guide [Verify email addresses](https://docs.goauthentik.io/add-secure-apps/providers/oauth2/verify-email-address/) warns.
+
+</Warning>
+</Step>
 </Steps>
 
 <Accordion title="Tested variables.env for goauthentik">
@@ -304,6 +369,14 @@ OVERLEAF_OIDC_UPDATE_USER_DETAILS_ON_LOGIN=true
 </Accordion>
 
 ### Q\&A
+
+<Accordion title="Login says &quot;This email is already registered. Please log in to your account another way and link your account to the new provider via your account settings.&quot;">
+
+<strong>Answer:</strong> An Overleaf account with this email already exists, and the OP did not vouch for the email, so OIDC does not link it (from v6.4.0). Log in with the account's password first, then click **Account**, **Account settings**, and **Link** under **Linked accounts**, see [Linking an existing account](#linking-an-existing-account). Afterwards OIDC logs in to the account directly.
+
+To have such accounts linked at the first OIDC login instead, set the OP up to send `email_verified: true`.
+
+</Accordion>
 
 <Accordion title="The admin claim is set, but users do not become administrators">
 
