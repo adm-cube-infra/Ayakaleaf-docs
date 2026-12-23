@@ -1,3 +1,18 @@
+# Ayakaleaf 文档 · Cube 版本
+
+这里收录 [Ayakaleaf Pro 的上游文档](https://github.com/ayaka-notes/docs)。部署 Cube 版本时，请先按站点的账号管理方式选择应用分支。
+
+| 你要做什么 | 从这里开始 |
+| --- | --- |
+| 部署独立站点 | [server-pro](https://github.com/adm-cube-infra/Ayakaleaf/tree/server-pro) · [安装与配置](zh-Hans/on-premises/) · [Toolkit](https://github.com/adm-cube-infra/Ayakaleaf-toolkit) |
+| 接入 Cube ID | [cube-server-pro](https://github.com/adm-cube-infra/Ayakaleaf/tree/cube-server-pro) · [统一认证](https://github.com/adm-cube-infra/SSO) · [账号关联与授权](https://github.com/adm-cube-infra/Portal) |
+| 为项目选择编译环境 | [TeX Live 中文文档](zh-Hans/texlive/) · [沙箱镜像构建配置](https://github.com/adm-cube-infra/Ayakaleaf-texlive-full) |
+| 参与开发 | [开发环境、数据模型与服务接口](zh-Hans/dev/) |
+
+启用 Cube ID 后，已有站点账号由 IAM 超级管理员在门户中关联。查阅上游的 OIDC 说明时，请以 [Cube 集成分支的账号管理规则](https://github.com/adm-cube-infra/Ayakaleaf/tree/cube-server-pro#readme) 为准。
+
+---
+
 # Ayakaleaf Pro Docs
 
 Source for the Ayakaleaf Pro documentation site, built with [Mintlify](https://mintlify.com).
